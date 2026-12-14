@@ -65,8 +65,8 @@ check("P3  Un-approve still un-approves", await page.evaluate(() => ![...jobs.va
 await page.evaluate(() => selectJob([...jobs.keys()][1]));
 check("P4  Remove is not on show", !(await pane()).removeVisible);
 await page.click("#detailPane .js-more");
-const opened = await page.evaluate(() => ({ expanded: els.detailPane.querySelector(".js-more").getAttribute("aria-expanded"), focus: document.activeElement?.classList.contains("js-remove") }));
-check("P4  ⋯ opens the menu, focus on Remove", opened.expanded === "true" && opened.focus, JSON.stringify(opened));
+const opened = await page.evaluate(() => ({ expanded: els.detailPane.querySelector(".js-more").getAttribute("aria-expanded"), focus: document.activeElement?.classList.contains("js-slide-page"), remove: !!els.detailPane.querySelector(".js-more-menu .js-remove:not([hidden])") }));
+check("P4  ⋯ opens the menu, focus on its first item, Remove in it", opened.expanded === "true" && opened.focus && opened.remove, JSON.stringify(opened));
 await page.keyboard.press("Escape");
 const closed = await page.evaluate(() => ({ hidden: els.detailPane.querySelector(".js-more-menu").hidden, focus: document.activeElement?.classList.contains("js-more") }));
 check("P4  Escape closes it and returns to ⋯", closed.hidden && closed.focus, JSON.stringify(closed));

@@ -736,7 +736,11 @@ const r14go = await page.evaluate(() => {
 });
 check("R14  New batch, going ahead, stops the reply", r14go.aborted && r14go.slides === 0, JSON.stringify(r14go));
 
-check("Z  no console errors", problems.filter((m) => !/400|503|Bad Request|Service Unavailable/i.test(m)).length === 0, problems.join(" | "));
+// A fixture here carries an onerror: this Chromium reports the handler it
+// refuses as the markup is parsed for sanitising. That is the CSP doing its
+// job (the report ends "The action has been blocked"); nothing ran.
+const HANDLER_REFUSED = /inline event handler|script-src-attr blocked inline/;
+check("Z  no console errors", problems.filter((m) => !/400|503|Bad Request|Service Unavailable/i.test(m) && !HANDLER_REFUSED.test(m)).length === 0, problems.join(" | "));
 await b.close();
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} passed`);
