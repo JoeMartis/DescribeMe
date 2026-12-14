@@ -227,6 +227,17 @@ selected slide's image plus its description on the right.
    and batch-heading settings do not apply: a page of its own always starts
    at `<h1>`.
 
+**The quick page.** `quick.html` (`…/DescribeMe/quick.html`) is for an
+author with one image and no batch: paste, drop or choose an image, pick a
+description or Text & math only, **Describe**, then fix it in the same
+editor the full app has and **Copy HTML** or **Copy text**. More detail,
+Shorter and a stronger model describe it again, with Undo. It runs
+`shared.js`, so the prompts, the image sent and the sanitising are the full
+app's own, with no slide before it in view. A key, model and length kept by
+the full app in this browser are used; a key typed there is used for the
+visit and not kept, and nothing else is saved either: the page asks before
+a new image clears a description, and before it is closed with one on it.
+
 **One slide as a page.** **Download as a page**, in the **⋯** menu at the
 top right of a description, makes a complete page for that one visual: its
 title as the `<h1>`, the image built in, the description under it, with the
@@ -528,6 +539,10 @@ covers.
 - `style.css` — styling: the Living Isle design system (bold poster colors,
   thick ink outlines, flat "pop" shadows, playful display type); a single
   warm palette, no dark-mode scope
+- `shared.js` — what the full app and the quick page both run: the prompts,
+  the tunables, image preparation, the sanitiser and MathML checks, and the
+  editor's list and quotation tools. Loaded before `app.js` or `quick.js`.
+- `quick.html`, `quick.css`, `quick.js` — the quick page (below).
 - `app.js` — settings, batch upload/queue handling, image optimization, cost
   estimation, the API calls (with retry/backoff), review/approve/revision
   state, zip export, sanitizing/rendering, and copy-to-clipboard

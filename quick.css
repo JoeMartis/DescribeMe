@@ -1,0 +1,84 @@
+/* The quick page's own layout. Everything else — colours, type, buttons,
+   fields, the editor toolbar and the description as edX draws it — is
+   style.css, shared with the full app. */
+
+.quick-body { min-height: 100%; height: auto; }
+
+.quick-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 24px;
+  border-bottom: var(--border-width) solid var(--border);
+  background: var(--raised);
+}
+.quick-brand { margin: 0; font-family: var(--font-heading); font-weight: 700; font-size: 20px; }
+.quick-brand-sub { font-family: var(--font-body); font-weight: 600; font-size: 14px; color: var(--muted); margin-left: 6px; }
+
+.quick-main { max-width: 780px; margin: 0 auto; padding: 28px 24px 64px; }
+.quick-main:focus { outline: none; }
+.quick-main > h1 { font-size: 30px; margin: 0 0 8px; }
+.quick-lede { color: var(--muted); margin: 0 0 24px; max-width: 62ch; text-wrap: pretty; }
+
+.quick-card {
+  background: var(--raised);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 20px 22px;
+  margin-bottom: 18px;
+}
+.quick-card > h2 { font-size: 18px; margin: 0 0 14px; }
+.quick-card .field:last-child { margin-bottom: 0; }
+
+.quick-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: 18px;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+.quick-drop.dragover { border-style: solid; background: var(--swamp-parchment); }
+.quick-drop img {
+  max-width: min(260px, 100%);
+  max-height: 180px;
+  border: var(--border-width) solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+.quick-drop-text { flex: 1; min-width: 220px; }
+.quick-drop-text p { margin: 0 0 10px; }
+.quick-drop-text .hint { margin: 10px 0 0; }
+#quickImageName { font-weight: 700; overflow-wrap: anywhere; }
+
+.quick-settings { margin: 0 0 18px; }
+.quick-settings summary { cursor: pointer; font-weight: 700; font-size: 14px; padding: 4px 0; }
+.quick-settings[open] summary { margin-bottom: 14px; }
+.quick-row { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.quick-row .field { flex: 1; min-width: 200px; }
+
+.quick-go, .quick-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.quick-go + .error, .quick-go ~ .status { margin: 12px 0 0; }
+
+/* The description on white, as it will sit in the course. */
+.quick-preview-card {
+  background: #fff;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 24px 26px;
+  margin: 14px 0 16px;
+  overflow-x: auto;
+}
+.quick-again { margin: 22px 0 14px; padding-top: 18px; border-top: 1px solid var(--border); }
+.quick-again h3 { font-size: 15px; margin: 0 0 10px; }
+#quickEdit[aria-pressed="true"] { background: var(--mustard); }
+
+@media (max-width: 560px) {
+  .quick-header, .quick-main { padding-left: 16px; padding-right: 16px; }
+  .quick-card { padding: 16px; }
+  .quick-preview-card { padding: 16px; }
+}

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quick description — DescribeMe</title>
+<meta name="description" content="Describe one image for a screen-reader user: paste or drop it, get semantic HTML with MathML, fix it up, copy it.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<!-- As index.html's, less what only the full app needs. blob: is for the
+     picture of the image chosen; the two API hosts are the only places
+     anything is sent. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src https://parley.api.mit.edu https://api.anthropic.com; object-src 'none'; base-uri 'none'; form-action 'none';">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="quick.css">
+</head>
+<body class="quick-body">
+<a class="skip-link" href="#quickMain">Skip to the description</a>
+
+<header class="quick-header">
+  <p class="quick-brand">DescribeMe <span class="quick-brand-sub">Quick description</span> <span class="version-badge" id="versionBadge" title="Version: the release, then the changes made since it"></span></p>
+  <a class="btn btn-secondary" href="./">Open the full DescribeMe</a>
+</header>
+
+<main class="quick-main" id="quickMain" tabindex="-1">
+  <h1>Describe one image</h1>
+  <p class="quick-lede">Paste or drop an image, get a description a screen reader can read, fix anything that needs it, and copy it. For a whole lecture of slides, with review and export, use the full DescribeMe.</p>
+
+  <!-- 1: the image -->
+  <section class="quick-card" aria-labelledby="quickImageTitle">
+    <h2 id="quickImageTitle">1. The image</h2>
+    <div class="quick-drop" id="quickDrop">
+      <img id="quickThumb" alt="" hidden>
+      <div class="quick-drop-text">
+        <p id="quickImageName">Drop an image here, or paste one from the clipboard.</p>
+        <label class="btn btn-secondary file-btn">
+          <span id="quickChooseLabel">Choose an image</span>
+          <input type="file" id="quickFile" accept="image/png,image/jpeg,image/webp,image/gif">
+        </label>
+        <p class="hint">PNG, JPEG, WebP or GIF. It is sent only to the API your key belongs to.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2: how -->
+  <section class="quick-card" aria-labelledby="quickHowTitle">
+    <h2 id="quickHowTitle">2. Describe it</h2>
+    <fieldset class="field">
+      <legend>What to write</legend>
+      <div class="refine-actions">
+        <label class="radio-option"><input type="radio" name="quickMode" value="describe" checked> A description</label>
+        <label class="radio-option"><input type="radio" name="quickMode" value="text"> Text &amp; math only</label>
+      </div>
+      <p class="hint">A description says what the image shows. Text &amp; math only transcribes what is written on it, for a title or a page of equations.</p>
+    </fieldset>
+
+    <details class="quick-settings" id="quickSettings">
+      <summary>Key, model and length</summary>
+      <div class="field">
+        <label for="quickKey">API key &mdash; MIT Parley or Anthropic</label>
+        <div class="input-row">
+          <input class="input" type="password" id="quickKey" autocomplete="off" spellcheck="false" placeholder="sk-parley-v1-... or sk-ant-..." aria-describedby="quickKeyHint">
+          <button type="button" class="btn" id="quickKeyToggle" aria-pressed="false">Show</button>
+        </div>
+        <p class="hint" id="quickKeyHint">A key saved in the full DescribeMe on this browser is filled in for you. One typed here is used for this visit and not kept.</p>
+      </div>
+      <div class="quick-row">
+        <div class="field">
+          <label for="quickModel">Model</label>
+          <select class="input" id="quickModel"></select>
+        </div>
+        <div class="field">
+          <label for="quickVerbosity">Length</label>
+          <select class="input" id="quickVerbosity"></select>
+        </div>
+      </div>
+    </details>
+
+    <div class="quick-go">
+      <button type="button" class="btn btn-primary" id="quickDescribe" disabled>Describe</button>
+      <button type="button" class="btn btn-secondary" id="quickStop" hidden>Stop</button>
+    </div>
+    <p class="error" id="quickError" role="alert" hidden></p>
+    <p class="status" id="quickStatus" role="status" aria-live="polite"></p>
+  </section>
+
+  <!-- 3: the description -->
+  <section class="quick-card" id="quickResult" aria-labelledby="quickResultTitle" hidden>
+    <h2 id="quickResultTitle">3. The description</h2>
+    <p class="error math-warning" id="quickWarning" hidden></p>
+
+    <div class="edit-toolbar" id="quickToolbar" role="group" aria-label="Formatting" hidden>
+      <button type="button" class="edit-tool" data-cmd="bold" aria-label="Bold" aria-pressed="false"><strong>B</strong></button>
+      <button type="button" class="edit-tool" data-cmd="italic" aria-label="Italic" aria-pressed="false"><em>I</em></button>
+      <span class="edit-toolbar-sep" aria-hidden="true"></span>
+      <button type="button" class="edit-tool" data-block="h2" aria-label="Heading">H2</button>
+      <button type="button" class="edit-tool" data-block="h3" aria-label="Subheading">H3</button>
+      <button type="button" class="edit-tool" data-block="p" aria-label="Plain paragraph">¶</button>
+      <button type="button" class="edit-tool" data-quote aria-label="Quotation" aria-pressed="false">&ldquo; Quote</button>
+      <span class="edit-toolbar-sep" aria-hidden="true"></span>
+      <button type="button" class="edit-tool" data-cmd="insertUnorderedList" aria-label="Bulleted list">• List</button>
+      <button type="button" class="edit-tool" data-cmd="insertOrderedList" aria-label="Numbered list">1. List</button>
+      <button type="button" class="edit-tool" data-list="outdent" aria-label="Outdent list item">&larr; Outdent</button>
+      <button type="button" class="edit-tool" data-list="indent" aria-label="Indent list item">Indent &rarr;</button>
+      <span class="edit-toolbar-hint">Formatting applies to the selected text. In a list, Tab indents an item and Shift+Tab outdents it.</span>
+    </div>
+
+    <div class="quick-preview-card">
+      <div class="result-preview" id="quickPreview" role="region" aria-label="The description"></div>
+    </div>
+
+    <div class="quick-actions">
+      <button type="button" class="btn btn-primary" id="quickCopyHtml">Copy HTML</button>
+      <button type="button" class="btn btn-secondary" id="quickCopyText">Copy text</button>
+      <button type="button" class="btn btn-secondary" id="quickEdit" aria-pressed="false">Edit</button>
+      <button type="button" class="btn btn-text" id="quickUndo" hidden>Undo</button>
+    </div>
+
+    <div class="quick-again">
+      <h3>Not quite right? Describe it again:</h3>
+      <div class="refine-actions">
+        <button type="button" class="btn btn-outline" id="quickMore">More detail</button>
+        <button type="button" class="btn btn-outline" id="quickShorter">Shorter</button>
+        <button type="button" class="btn btn-outline" id="quickStronger"></button>
+      </div>
+    </div>
+    <p class="hint">Nothing here is saved. Copy the description before you close the page or start on another image.</p>
+  </section>
+</main>
+
+<script src="version.js"></script>
+<script src="shared.js"></script>
+<script src="quick.js"></script>
+</body>
+</html>
