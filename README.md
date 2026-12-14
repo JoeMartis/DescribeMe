@@ -227,6 +227,13 @@ selected slide's image plus its description on the right.
    and batch-heading settings do not apply: a page of its own always starts
    at `<h1>`.
 
+**One slide as a page.** **Download as a page**, in the **⋯** menu at the
+top right of a description, makes a complete page for that one visual: its
+title as the `<h1>`, the image built in, the description under it, with the
+learner HTML's styles and CSP. For a long description an image elsewhere
+links to. It does not wait for approval; the status line says when the
+slide is not approved yet.
+
 Nothing is uploaded to any server other than the API your key belongs to
 (MIT Parley, or Anthropic for `sk-ant-` keys). There is
 no backend for this site — GitHub Pages only serves the static files.

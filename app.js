@@ -3140,6 +3140,15 @@ function renderDetail() {
       copyToClipboard(job.resultText, e.currentTarget, "text")
     );
     q(".js-remove").addEventListener("click", () => removeJob(job.id));
+    // Only for a slide with a description to put on the page.
+    const pageBtn = q(".js-slide-page");
+    pageBtn.hidden = !(job.state === "done" && !isBlankDescription(job));
+    pageBtn.addEventListener("click", (e) => {
+      const wrap = e.currentTarget.closest(".more-wrap");
+      wrap.querySelector(".js-more-menu").hidden = true;
+      wrap.querySelector(".js-more").setAttribute("aria-expanded", "false");
+      downloadSlidePage(job.id);
+    });
     wireMoreMenu(q(".js-more"), q(".js-more-menu"));
 
     const source = q(".js-source");
@@ -7116,11 +7125,13 @@ async function exportApproved() {
  * the bytes, not the original file — a resize can turn a JPEG-named source
  * into JPEG bytes, and an API copy is JPEG whatever its name says.
  */
-async function prepareApprovedImages() {
+async function prepareApprovedImages(only) {
   // What's exported must be what's on screen — including an edit that
   // hasn't been explicitly saved yet.
   commitPendingEdit();
-  const approved = jobList().filter((j) => j.state === "done" && j.approved);
+  // `only`: the slides asked for by name (one slide's own page), approved or
+  // not; otherwise every approved one.
+  const approved = only || jobList().filter((j) => j.state === "done" && j.approved);
   const shouldResize = els.exportResize.checked;
 
   const prepared = [];
@@ -7560,6 +7571,77 @@ async function learnerDocument({ altText = false } = {}) {
     clamped: blocks.filter((b) => b.clamped > 0).length,
     dependents: dependentsWithoutPrevious(prep.entries),
   };
+}
+
+// ---------- One slide as a page of its own ----------
+//
+// A long description that an image elsewhere links to: one complete page,
+// the visual's title as its <h1>, the image built in, the description under
+// it. The learner HTML document for one visual, without the batch around it.
+
+async function slidePageDocument(job) {
+  const prep = await prepareApprovedImages([job]);
+  if (prep.entries.length === 0) throw new Error(nothingExportedMessage(prep.skipped));
+  const entry = prep.entries[0];
+  const block = exportBlockFor({
+    ...entry,
+    titleLevel: 1,
+    position: 0,
+    total: 1,
+    imageSrc: `data:${entry.mediaType};base64,${entry.base64 || bytesToBase64(entry.bytes)}`,
+    imageSize: Number.isFinite(entry.width) && Number.isFinite(entry.height) ? { width: entry.width, height: entry.height } : null,
+    focusableTitles: false,
+    inlineGap: false,
+  });
+  const holder = document.createElement("div");
+  holder.innerHTML = block.html;
+  // A page has one <h1>. A description with no heading takes the file's
+  // name for it, so the page still has a title to be found by.
+  let h1 = holder.querySelector("h1");
+  if (!h1) {
+    h1 = document.createElement("h1");
+    h1.textContent = job.name.replace(/\.[^.]+$/, "");
+    holder.prepend(h1, "\n");
+  }
+  const title = h1.textContent.trim() || job.name;
+  const html =
+    `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">\n` +
+    `<title>${escapeHtml(title)}</title>\n<style>${LEARNER_STYLE}</style>\n</head>\n<body>\n<main>\n` +
+    holder.innerHTML +
+    `\n</main>\n</body>\n</html>\n`;
+  return { html, stem: `${safeFileStem(job.name, new Set())}-description` };
+}
+
+async function downloadSlidePage(jobId) {
+  const job = jobs.get(jobId);
+  if (!job || job.state !== "done" || isBlankDescription(job)) return;
+  if (saveInProgress) {
+    setStatus("Another file is still being saved. Try again once it is done.");
+    return;
+  }
+  saveInProgress = true;
+  let target = null;
+  try {
+    target = await askWhereToSave(`${safeFileStem(job.name, new Set())}-description.html`, "html");
+    if (target === "cancelled") {
+      setStatus("Not saved: the save was cancelled.");
+      return;
+    }
+    const doc = await slidePageDocument(job);
+    const savedAs = await saveBlob(new Blob([doc.html], { type: "text/html;charset=utf-8" }), `${doc.stem}.html`, target);
+    const notes = [];
+    if (!job.approved) notes.push("It is not approved yet.");
+    // Alone on a page, there is no visual before it to be the same as.
+    if (buildsOnPrevious(job)) notes.push("Its description builds on the visual before it, which is not on this page.");
+    setStatus(`${target ? "Saved" : "Downloaded"} ${savedAs}, a page for ${job.name}.${notes.length ? ` ${notes.join(" ")}` : ""}`);
+  } catch (err) {
+    if (target && target !== "cancelled") await discardSaveTarget(target);
+    setError(`The page could not be made: ${(err && err.message) || err}`);
+  } finally {
+    saveInProgress = false;
+  }
 }
 
 function setLearnerStatus(message) {
