@@ -1649,6 +1649,37 @@ dialog.sheet-projects { max-width: min(720px, 94vw); }
 #videoDialog .sheet-lede { margin-bottom: 14px; }
 #videoDialog .approve-bar { margin-top: 14px; }
 
+/* With a video loaded the dialog is the window, near enough: the slide in
+   the video is what is being read, to decide whether to capture it, so it
+   gets every pixel the controls do not need. The dialog is a column and the
+   stage takes what is left; below the frame's floor the sheet scrolls. */
+dialog#videoDialog:has(#videoStage:not([hidden])) { width: 96vw; max-width: 96vw; max-height: 96vh; }
+#videoDialog:has(#videoStage:not([hidden])) .sheet-body {
+  height: 96vh;
+  max-height: 96vh;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+}
+#videoDialog #videoStage:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* The rows around the video, tightened: each is height the video wants. The
+   lede has been read by now; the status line under the controls says what
+   to do next. */
+#videoDialog:has(#videoStage:not([hidden])) .sheet-lede { display: none; }
+/* The title gives its row to the video: still the dialog's name for a
+   screen reader, no longer a line on screen. Close sits at the end of the
+   file's row, which makes room for it. */
+#videoDialog:has(#videoStage:not([hidden])) .sheet-body { position: relative; }
+#videoDialog:has(#videoStage:not([hidden])) .sheet-head { margin: 0; }
+#videoDialog:has(#videoStage:not([hidden])) .sheet-head h2 {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+#videoDialog:has(#videoStage:not([hidden])) #videoClose { position: absolute; top: 14px; right: 18px; }
+#videoDialog:has(#videoStage:not([hidden])) .video-file-row { margin-bottom: 8px; padding-right: 56px; min-height: 44px; }
+#videoDialog:has(#videoStage:not([hidden])) .video-transcript-hint { margin: -2px 0 8px; }
+#videoDialog:has(#videoStage:not([hidden])) .approve-bar { margin-top: 8px; padding-top: 8px; padding-bottom: 8px; }
+#videoDialog:has(#videoStage:not([hidden])) .video-transport { margin-top: 8px; }
+
 /* The video's own name leads the row and gives way first — a lecture export
    can run to fifty characters, and truncating it is better than letting it
    push the buttons off the end. */
@@ -1684,7 +1715,16 @@ dialog.sheet-projects { max-width: min(720px, 94vw); }
    around a 16/9 recording — and the slide is the thing you are squinting at
    to decide whether to capture. Here the border hugs the video itself, so
    the frame is always exactly the shape of the footage. */
-.video-frame { text-align: center; }
+.video-frame {
+  /* All the height the dialog has left over, and a size container, so the
+     video can be told "as large as this box" in both directions. */
+  flex: 1 1 auto;
+  min-height: 180px;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 /* The chrome (border, matte, rounded corners) lives on this wrapper rather
    than the <video> so the crop overlay's inset: 0 lands exactly on the
    video's pixels — an overlay inside a bordered video would be offset by the
@@ -1710,17 +1750,17 @@ dialog.sheet-projects { max-width: min(720px, 94vw); }
      size and gets cropped. */
   width: auto;
   height: auto;
-  max-width: 100%;
-  /* Measured, not guessed: the rest of the dialog runs to 508px in its
-     tallest state (a two-line transcript hint plus an error line showing
-     after a capture), so this keeps the status line — where capture
-     confirmations land — on screen rather than under the fold. Clamped at
-     each end; below the floor the sheet body scrolls, as it always did.
-     Re-measure this if a row is added. The previous 485 was measured when
-     the transcript hint shared a row with the file buttons; it had been 27px
-     short of its own tallest state ever since that hint grew long enough to
-     wrap, and the dialog quietly scrolled there. */
-  max-height: clamp(120px, calc(90vh - 526px), 520px);
+  /* The frame's own box, measured by the browser (it is a size container,
+     below), less this box's border: the footage takes all the room the
+     dialog has left, whatever the window's size. This used to be a height
+     worked out from a measured 526px of dialog around it, capped at 520px:
+     on a short window that left the video the size of a thumbnail. */
+  max-width: calc(100cqw - 2 * var(--border-width));
+  max-height: calc(100cqh - 2 * var(--border-width));
+  /* Its shape known (app.js sets --video-ratio once the file says), it is
+     drawn at the largest size of that shape the frame holds, so a 640px
+     recording fills a large window as a 1080p one does. */
+  width: min(calc(100cqw - 2 * var(--border-width)), calc((100cqh - 2 * var(--border-width)) * var(--video-ratio, 1.7778)));
 }
 
 .video-crop-overlay {

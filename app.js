@@ -5574,6 +5574,11 @@ function syncVideoDuration() {
 }
 
 els.videoEl.addEventListener("loadedmetadata", () => {
+  // The footage's shape, for the stylesheet: with it the video is drawn as
+  // large as the dialog has room for, a small recording scaled up too.
+  if (els.videoEl.videoWidth && els.videoEl.videoHeight) {
+    els.videoEl.style.setProperty("--video-ratio", String(els.videoEl.videoWidth / els.videoEl.videoHeight));
+  }
   const known = syncVideoDuration();
   // Loading a source resets playbackRate to 1, so the chosen speed has to be
   // reapplied or it silently reverts on the next video. Volume and muted are
