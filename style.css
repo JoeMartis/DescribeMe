@@ -1065,7 +1065,16 @@ code, kbd {
    app.js leaves a break; anywhere, if a piece is still too long) rather than
    running across the description beside it. */
 .pane-place { font-family: var(--font-body); font-weight: 600; font-size: 13px; color: var(--faint); overflow-wrap: anywhere; }
-.pane-name { font-family: var(--font-body); font-weight: 600; font-size: 17px; line-height: 1.3; overflow-wrap: break-word; }
+.pane-name { font-family: var(--font-body); font-weight: 600; font-size: 17px; line-height: 1.3; overflow-wrap: break-word; display: flex; align-items: baseline; min-width: 0; }
+/* The name on one line. The shared part shrinks first and far, ending in an
+   ellipsis; the slide's own part keeps its width, and wraps only when it is
+   the whole name and still too long. */
+.pane-name .rail-name-shared { flex: 0 1000 auto; min-width: 4ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane-name .rail-name-own { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.pane-name .rail-name-shared + .rail-name-own { flex: none; white-space: nowrap; }
+/* The breaks left after each underscore are for the rail, where the name
+   wraps; here it is one line, and a <wbr> breaks even under nowrap. */
+.pane-name wbr { display: none; }
 .pane-nav { display: flex; gap: 6px; flex-shrink: 0; }
 .pane-nav .btn-icon { width: 40px; height: 40px; border-width: 2px; box-shadow: none; }
 .pane-nav svg { width: 15px; height: 15px; }

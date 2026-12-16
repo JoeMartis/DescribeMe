@@ -80,32 +80,36 @@ await page.waitForTimeout(100);
 const copied = await page.evaluate(() => { const btn = els.detailPane.querySelector(".js-copy-text"); return { text: btn.textContent.trim(), svg: !!btn.querySelector("svg") }; });
 check("P5  Copy says Copied! and keeps its icon", copied.text === "Copied!" && copied.svg, JSON.stringify(copied));
 
-// P6: a long lecture name wraps in its own column, at its underscores,
-// rather than running across the description beside it.
+// P6: a long lecture name is said once, on one line: the part its segment
+// shares gives way with an ellipsis, the slide's own part stays whole.
 const long = "USM_M1_V6_Semiconductor_Manufacturing_and_the_Knowledge_Age_FINAL";
 await page.setInputFiles("#railFileInput", [
   { name: `${long}_00-03-28.png`, mimeType: "image/png", buffer: await img("long one") },
   { name: `${long}_00-04-10.png`, mimeType: "image/png", buffer: await img("long two") },
 ]);
-await page.waitForFunction(() => [...jobs.values()].filter((j) => j.name.startsWith("USM")).every((j) => j.base64) && [...jobs.values()].filter((j) => j.name.startsWith("USM")).length === 2);
+await page.waitForFunction(() => [...jobs.values()].filter((j) => j.name.startsWith("USM")).length === 2 && [...jobs.values()].every((j) => j.base64));
 await page.setViewportSize({ width: 1000, height: 700 });
 const p6 = await page.evaluate(() => {
   selectJob([...jobs.values()].find((j) => j.name.startsWith("USM")).id);
   const d = els.detailPane;
   const pane = d.querySelector(".slide-pane").getBoundingClientRect();
-  const place = d.querySelector(".js-kicker");
   const name = d.querySelector(".js-pane-name");
+  const shared = name.querySelector(".rail-name-shared");
+  const own = name.querySelector(".rail-name-own");
   return {
-    placeText: place.textContent,
-    placeInside: place.scrollWidth <= place.clientWidth + 1 && place.getBoundingClientRect().right <= pane.right + 1,
-    nameInside: name.getBoundingClientRect().right <= pane.right + 1,
-    breaks: place.querySelectorAll("wbr").length,
-    nameText: name.textContent,
+    place: d.querySelector(".js-kicker").textContent,
+    oneLine: name.getBoundingClientRect().height < 30,
+    inside: name.getBoundingClientRect().right <= pane.right + 1,
+    cut: shared.scrollWidth > shared.clientWidth,
+    ownWhole: own.scrollWidth <= own.clientWidth + 1 && own.getBoundingClientRect().height < 30,
+    text: name.textContent,
+    title: name.title,
   };
 });
 await page.setViewportSize({ width: 1280, height: 800 });
-check("P6  a long segment name stays in its column", p6.placeInside && p6.nameInside, JSON.stringify(p6));
-check("P6  with a break after each underscore, its text unchanged", p6.breaks >= 8 && p6.placeText === `Slide 1 of 2 in ${long}` && p6.nameText === `${long}_00-03-28.png`, JSON.stringify(p6));
+check("P6  the place line does not repeat the segment's name", p6.place === "Slide 1 of 2", p6.place);
+check("P6  the name is one line, its shared part cut short, its own part whole", p6.oneLine && p6.inside && p6.cut && p6.ownWhole, JSON.stringify(p6));
+check("P6  and is still there in full, as text and as the tooltip", p6.text === `${long}_00-03-28.png` && p6.title === p6.text, JSON.stringify(p6));
 
 check("Z  no console errors", problems.length === 0, problems.join(" | "));
 await b.close();

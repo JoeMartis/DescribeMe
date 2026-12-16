@@ -2357,11 +2357,19 @@ function renderDetail() {
   // With several segments, where it sits in its own: that is what review
   // goes through, and the whole batch's count says little.
   const segment = list.filter((j) => segmentKey(j) === segmentKey(job));
+  // The segment is named here only when the file's name below does not
+  // already open with it (a folder's slides, named for nothing): said in
+  // both, a long lecture name filled five lines above every slide.
+  const named = !!job.videoName && job.name.toLowerCase().startsWith(job.videoName.toLowerCase());
   q(".js-kicker").replaceChildren(
     ...(segment.length < list.length
-      ? [`Slide ${segment.indexOf(job) + 1} of ${segment.length} in `, breakableName(segmentLabel(job))]
+      ? [`Slide ${segment.indexOf(job) + 1} of ${segment.length}`, ...(named ? [] : [" in ", breakableName(segmentLabel(job))])]
       : [`Slide ${idx + 1} of ${list.length}`])
   );
+  // One line: the part the segment shares gives way, with an ellipsis, and
+  // the slide's own part is always whole. The full name is its tooltip, and
+  // in the rail.
+  q(".js-pane-name").title = job.name;
   // The file name once, as the rail shows it: the segment's shared part
   // quiet, this slide's own part plain.
   renderRailName(job, q(".js-pane-name"));
