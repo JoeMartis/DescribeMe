@@ -1213,6 +1213,18 @@ function wireRowDrag(li, jobId) {
  * slide's (00-00-05.png) plain. People find a slide by its name, and in a
  * segment the names differ only at the end.
  */
+/** A name as nodes, with a place to break after each underscore, hyphen and
+    dot: a lecture's file name has no spaces, so left as text it either ran
+    out of its column or broke mid-word. The text itself is unchanged. */
+function breakableName(text) {
+  const out = document.createDocumentFragment();
+  String(text).split(/(?<=[_\-.])/).forEach((piece, i) => {
+    if (i > 0) out.append(document.createElement("wbr"));
+    out.append(piece);
+  });
+  return out;
+}
+
 function renderRailName(job, nameEl) {
   const stem = job.videoName || "";
   let shared = "";
@@ -1229,7 +1241,7 @@ function renderRailName(job, nameEl) {
   if (shared) {
     const quiet = document.createElement("span");
     quiet.className = "rail-name-shared";
-    quiet.textContent = shared;
+    quiet.append(breakableName(shared));
     nameEl.append(quiet);
   }
   const own = document.createElement("span");
@@ -2345,10 +2357,11 @@ function renderDetail() {
   // With several segments, where it sits in its own: that is what review
   // goes through, and the whole batch's count says little.
   const segment = list.filter((j) => segmentKey(j) === segmentKey(job));
-  q(".js-kicker").textContent =
-    segment.length < list.length
-      ? `Slide ${segment.indexOf(job) + 1} of ${segment.length} in ${segmentLabel(job)}`
-      : `Slide ${idx + 1} of ${list.length}`;
+  q(".js-kicker").replaceChildren(
+    ...(segment.length < list.length
+      ? [`Slide ${segment.indexOf(job) + 1} of ${segment.length} in `, breakableName(segmentLabel(job))]
+      : [`Slide ${idx + 1} of ${list.length}`])
+  );
   // The file name once, as the rail shows it: the segment's shared part
   // quiet, this slide's own part plain.
   renderRailName(job, q(".js-pane-name"));
