@@ -85,13 +85,16 @@ selected slide's image plus its description on the right.
    lecturer's own terminology instead of guessing at axis labels and
    abbreviations; the prompt forbids adding anything from the transcript
    that is not visible on the slide. Like the video, the transcript never
-   leaves the browser and is dropped when the dialog closes — only the
+   leaves the browser and goes when the video does — only the
    per-frame excerpts persist, saved with their slides. The timestamp is
    kept with the slide and shows
    up again in the export (see step 8). The video is read straight off your
-   disk through a `blob:` URL and is never uploaded, never persisted, and
-   released as soon as the dialog closes — only the frames you capture
-   become slides. Frames are grabbed at the same 1568px ceiling the API
+   disk through a `blob:` URL and is never uploaded and never persisted — only the frames you capture
+   become slides. Closing the dialog is stepping away, not finishing: the
+   video stays loaded, paused where it was, with its transcript and crop,
+   and the header's button reads **Back to video**, so you can look at a
+   slide and return without choosing anything again. **Remove video** lets
+   it go, as does choosing another or closing the page. Frames are grabbed at the same 1568px ceiling the API
    uses, which also keeps a batch of captures from bloating autosave.
 2. Click **Describe all**. A progress card tracks the batch; you can **Stop**
    mid-run. Each rail row shows that slide's status, and clicking one selects

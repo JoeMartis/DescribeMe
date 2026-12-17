@@ -398,6 +398,8 @@ const els = {
   videoBtnEmpty: document.getElementById("videoBtnEmpty"),
   videoDialog: document.getElementById("videoDialog"),
   videoClose: document.getElementById("videoClose"),
+  videoRemove: document.getElementById("videoRemove"),
+  videoBtnLabel: document.getElementById("videoBtnLabel"),
   videoInput: document.getElementById("videoInput"),
   videoFileName: document.getElementById("videoFileName"),
   transcriptBtn: document.getElementById("transcriptBtn"),
@@ -5149,6 +5151,8 @@ function loadVideoFile(file) {
   videoObjectUrl = URL.createObjectURL(file);
   els.videoEl.src = videoObjectUrl;
   els.videoStage.hidden = false;
+  els.videoRemove.hidden = false;
+  updateVideoButton();
   setVideoStatus("Loading video…");
 }
 
@@ -5472,17 +5476,25 @@ function openVideoDialog() {
   // detail pane. Settle the edit on the way in.
   commitPendingEdit();
   setVideoError("");
-  setVideoStatus("");
+  // Back to a video left loaded: said, with where it is.
+  setVideoStatus(
+    videoObjectUrl ? `${els.videoFileName.textContent} is where you left it, at ${formatClock(els.videoEl.currentTime || 0)}.` : ""
+  );
   els.videoDialog.showModal();
 }
 
 els.videoBtn.addEventListener("click", openVideoDialog);
 els.videoBtnEmpty.addEventListener("click", openVideoDialog);
 els.videoClose.addEventListener("click", () => els.videoDialog.close());
+els.videoRemove.addEventListener("click", () => {
+  removeVideo();
+  els.videoInput.focus();
+});
 
-// Fires for the close button and for Escape alike, so the object URL and the
-// decoder are released down every path out of the dialog.
-els.videoDialog.addEventListener("close", () => {
+/** Takes the video away: its file is let go, and its transcript, crop and
+    place with it. Change video does this for the one before; Remove video,
+    and nothing else, for good. */
+function removeVideo() {
   releaseVideo();
   setCropMode(false);
   els.videoStage.hidden = true;
@@ -5491,7 +5503,25 @@ els.videoDialog.addEventListener("close", () => {
   els.videoInput.value = "";
   els.transcriptBtn.hidden = true;
   els.transcriptHint.hidden = true;
+  els.videoRemove.hidden = true;
   clearTranscript();
+  setVideoStatus("");
+  updateVideoButton();
+}
+
+/** The header's button says there is a video to go back to. */
+function updateVideoButton() {
+  els.videoBtnLabel.textContent = videoObjectUrl ? "Back to video" : "From video";
+}
+
+// Closing is stepping away, not finishing: the video stays loaded, paused
+// where it was, with its transcript and crop, so going to look at a slide
+// and coming back costs nothing. It used to let the video go here, and
+// every look at a slide meant choosing the video and its transcript again.
+// Fires for the close button and for Escape alike.
+els.videoDialog.addEventListener("close", () => {
+  els.videoEl.pause();
+  updateVideoButton();
   // close() hands focus back to whichever control opened the dialog — unless
   // that control has gone. Capturing from the empty workspace hides the
   // splash screen and its "Capture slides from a video" button, so a

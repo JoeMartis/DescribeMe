@@ -52,6 +52,30 @@ await page.click("#videoCropBtn");
 const crop = await measure();
 check("V5  the crop overlay lies exactly on the video", crop.overlay === true, JSON.stringify(crop));
 
+// V6: closing is stepping away. The video, its place, its transcript and
+// its crop are all there on coming back; Remove video lets them go.
+await page.setInputFiles("#transcriptInput", [{ name: "Lecture_3.srt", mimeType: "text/plain", buffer: Buffer.from("1\n00:00:00,000 --> 00:00:05,000\nHello there.\n") }]);
+await page.evaluate(async () => { const v = document.getElementById("videoEl"); v.currentTime = 1; await new Promise((r) => v.addEventListener("seeked", r, { once: true })); });
+const before = await page.evaluate(() => ({ hint: document.getElementById("transcriptHint").textContent, crop: cropModeOn() }));
+await page.click("#videoClose");
+const away = await page.evaluate(() => ({ open: document.getElementById("videoDialog").open, label: document.getElementById("videoBtnLabel").textContent, paused: document.getElementById("videoEl").paused }));
+check("V6  closed, the header's button says Back to video", !away.open && away.label === "Back to video" && away.paused, JSON.stringify(away));
+await page.click("#videoBtn");
+const back = await page.evaluate(() => ({
+  stage: !document.getElementById("videoStage").hidden,
+  at: Math.round(document.getElementById("videoEl").currentTime),
+  name: document.getElementById("videoFileName").textContent,
+  hint: document.getElementById("transcriptHint").textContent,
+  transcript: !!videoTranscript,
+  crop: cropModeOn(),
+  status: document.getElementById("videoStatus").textContent,
+}));
+check("V6  back, the video is where it was, with its transcript and crop", back.stage && back.at === 1 && back.name === "Lecture_3.webm" && back.transcript && back.hint === before.hint && back.crop === before.crop, JSON.stringify(back));
+check("V6  and the dialog says so", /Lecture_3\.webm is where you left it, at 0:01\./.test(back.status), back.status);
+await page.click("#videoRemove");
+const gone = await page.evaluate(() => ({ stage: document.getElementById("videoStage").hidden, name: document.getElementById("videoFileName").textContent, transcript: !!videoTranscript, label: document.getElementById("videoBtnLabel").textContent, remove: document.getElementById("videoRemove").hidden, src: document.getElementById("videoEl").hasAttribute("src") }));
+check("V6  Remove video lets it all go", gone.stage && gone.name === "No video chosen yet." && !gone.transcript && gone.label === "From video" && gone.remove && !gone.src, JSON.stringify(gone));
+
 check("Z  no console errors", problems.length === 0, problems.join(" | "));
 await b.close();
 const failed = results.filter((r) => !r.ok);
