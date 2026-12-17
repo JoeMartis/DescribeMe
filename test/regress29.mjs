@@ -76,6 +76,42 @@ await page.click("#videoRemove");
 const gone = await page.evaluate(() => ({ stage: document.getElementById("videoStage").hidden, name: document.getElementById("videoFileName").textContent, transcript: !!videoTranscript, label: document.getElementById("videoBtnLabel").textContent, remove: document.getElementById("videoRemove").hidden, src: document.getElementById("videoEl").hasAttribute("src") }));
 check("V6  Remove video lets it all go", gone.stage && gone.name === "No video chosen yet." && !gone.transcript && gone.label === "From video" && gone.remove && !gone.src, JSON.stringify(gone));
 
+// V7: Pop out moves the player into a window of its own; capturing from
+// there lands a slide in the page; closing it puts the video back.
+await page.evaluate(() => { delete window.documentPictureInPicture; Object.defineProperty(window, "documentPictureInPicture", { value: undefined, configurable: true }); });
+await page.setInputFiles("#videoInput", [{ name: "Lecture_4.webm", mimeType: "video/webm", buffer: await makeVideo(page, { seconds: 3, w: 640, h: 360 }) }]);
+await page.waitForFunction(() => !document.getElementById("videoStage").hidden && els.videoEl.videoWidth > 0);
+await page.evaluate(async () => { const v = els.videoEl; v.currentTime = 2; await new Promise((r) => v.addEventListener("seeked", r, { once: true })); });
+const [pop] = await Promise.all([page.waitForEvent("popup"), page.click("#videoPopBtn")]);
+await pop.waitForFunction(() => !!document.querySelector("#videoStage video") && document.styleSheets.length > 0 && [...document.styleSheets].every((s) => { try { return s.cssRules.length > 0; } catch (_e) { return false; } }));
+await pop.setViewportSize({ width: 1000, height: 700 });
+await pop.waitForTimeout(500);
+const out = await page.evaluate(() => ({ dialogOpen: els.videoDialog.open, inPage: !!document.querySelector("#videoStage"), label: els.videoBtnLabel.textContent, at: Math.round(els.videoEl.currentTime), popBtn: els.videoPopBtn.textContent }));
+const inPop = await pop.evaluate(() => { const v = document.querySelector("#videoStage video").getBoundingClientRect(); const s = document.querySelector(".sheet-body"); return { w: Math.round(v.width), h: Math.round(v.height), scrolls: s.scrollHeight > s.clientHeight + 1, name: document.getElementById("videoFileName").textContent, title: document.title }; });
+check("V7  popped out, the player is in its own window and gone from the page", !out.dialogOpen && !out.inPage && inPop.name === "Lecture_4.webm" && /capture from video/.test(inPop.title), JSON.stringify({ out, inPop }));
+check("V7  at the place it was, large, nothing scrolling", out.at === 2 && inPop.w >= 700 && !inPop.scrolls, JSON.stringify({ out, inPop }));
+check("V7  the page says how to get it back", out.label === "Bring video back" && out.popBtn === "Put back", JSON.stringify(out));
+const slidesBefore = await page.evaluate(() => jobs.size);
+await pop.click("#videoCapture");
+const captured = await page.waitForFunction((n) => jobs.size === n + 1, slidesBefore, { timeout: 8000 }).then(() => true).catch(() => false);
+const newest = await page.evaluate(() => { const j = [...jobs.values()].pop(); return j ? { name: j.name, seconds: j.captureSeconds } : null; });
+check("V7  a capture made in that window is a slide in the page", captured && /^Lecture_4_00-00-02/.test(newest?.name || "") && newest.seconds === 2, JSON.stringify(newest));
+await pop.keyboard.press("Tab");
+await pop.evaluate(() => document.querySelector(".sheet-body").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
+check("V7  the arrow keys still step the video there", await page.evaluate(() => els.videoEl.currentTime) < 2);
+await pop.close();
+await page.waitForFunction(() => !!document.querySelector("#videoDialog #videoStage"));
+const home = await page.evaluate(() => ({ label: els.videoBtnLabel.textContent, popBtn: els.videoPopBtn.textContent, loaded: !els.videoStage.hidden && els.videoEl.hasAttribute("src"), paused: els.videoEl.paused, open: els.videoDialog.open }));
+check("V7  closing that window puts the video back in the page, still loaded", home.label === "Back to video" && home.popBtn === "Pop out" && home.loaded && home.paused && !home.open, JSON.stringify(home));
+await page.click("#videoBtn");
+check("V7  and Back to video opens it as before", await page.evaluate(() => els.videoDialog.open && !els.videoStage.hidden));
+// Out again, and back with the header's button.
+const [pop2] = await Promise.all([page.waitForEvent("popup"), page.click("#videoPopBtn")]);
+await page.waitForFunction(() => els.videoBtnLabel.textContent === "Bring video back");
+await page.click("#videoBtn");
+await page.waitForFunction(() => els.videoDialog.open && !!document.querySelector("#videoDialog #videoStage"));
+check("V7  the header's button brings it back and closes the window", pop2.isClosed() || await pop2.evaluate(() => false).catch(() => true));
+
 check("Z  no console errors", problems.length === 0, problems.join(" | "));
 await b.close();
 const failed = results.filter((r) => !r.ok);

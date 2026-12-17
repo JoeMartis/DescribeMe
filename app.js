@@ -399,6 +399,7 @@ const els = {
   videoDialog: document.getElementById("videoDialog"),
   videoClose: document.getElementById("videoClose"),
   videoRemove: document.getElementById("videoRemove"),
+  videoPopBtn: document.getElementById("videoPopBtn"),
   videoBtnLabel: document.getElementById("videoBtnLabel"),
   videoInput: document.getElementById("videoInput"),
   videoFileName: document.getElementById("videoFileName"),
@@ -5041,7 +5042,8 @@ function updateVideoTime() {
   // Never while the field has focus: the readout doubles as the jump-to-time
   // input, and playback ticks several times a second — it would eat what is
   // being typed, character by character.
-  if (document.activeElement !== els.videoTimeInput) {
+  // (Its own document's: popped out, the field is in another window.)
+  if (els.videoTimeInput.ownerDocument.activeElement !== els.videoTimeInput) {
     els.videoTimeInput.value = formatClock(video.currentTime);
   }
   if (Number.isFinite(video.duration)) els.videoScrub.value = String(video.currentTime);
@@ -5471,6 +5473,11 @@ async function runCapture(runMode) {
 }
 
 function openVideoDialog() {
+  // Popped out: the header's button brings it back into the page.
+  if (videoPop) {
+    popInVideo({ reopen: true });
+    return;
+  }
   // renderDetail() bails out entirely while an edit is open, so a capture
   // made with one in progress would land in the rail but never appear in the
   // detail pane. Settle the edit on the way in.
@@ -5485,7 +5492,14 @@ function openVideoDialog() {
 
 els.videoBtn.addEventListener("click", openVideoDialog);
 els.videoBtnEmpty.addEventListener("click", openVideoDialog);
-els.videoClose.addEventListener("click", () => els.videoDialog.close());
+els.videoClose.addEventListener("click", () => {
+  if (videoPop) popInVideo();
+  else els.videoDialog.close();
+});
+els.videoPopBtn.addEventListener("click", () => {
+  if (videoPop) popInVideo({ reopen: true });
+  else popOutVideo();
+});
 els.videoRemove.addEventListener("click", () => {
   removeVideo();
   els.videoInput.focus();
@@ -5511,8 +5525,101 @@ function removeVideo() {
 
 /** The header's button says there is a video to go back to. */
 function updateVideoButton() {
-  els.videoBtnLabel.textContent = videoObjectUrl ? "Back to video" : "From video";
+  els.videoBtnLabel.textContent = videoPop ? "Bring video back" : videoObjectUrl ? "Back to video" : "From video";
 }
+
+// ---------- The video in a window of its own ----------
+//
+// Pop out moves the dialog's whole body, video and controls, into another
+// window, so the video and a slide can be looked at side by side or on two
+// screens. The elements are moved, not copied: every listener on them, and
+// every reference in els, goes on working, so capturing is the same code.
+// Where the browser has it (Chrome, Edge), the window is a Document
+// Picture-in-Picture one, which stays on top; elsewhere an ordinary pop-up.
+
+let videoPop = null; // the window the player is in, while popped out
+let videoPopping = false; // true while the dialog closes to pop out
+const videoSheet = els.videoDialog.querySelector(".sheet-body");
+
+/** Moving a <video> between documents pauses it, and some browsers start
+    it again from the top: it is put back where it was, playing or not. */
+function keepingPlayback(move) {
+  const video = els.videoEl;
+  const at = video.currentTime;
+  const playing = !video.paused && !video.ended;
+  move();
+  const restore = () => {
+    if (Math.abs(video.currentTime - at) > 0.3) video.currentTime = at;
+    if (playing) video.play().catch(() => {});
+  };
+  if (video.readyState >= 1 || !videoObjectUrl) restore();
+  else video.addEventListener("loadedmetadata", restore, { once: true });
+}
+
+async function popOutVideo() {
+  if (videoPop) return;
+  setVideoError("");
+  let win = null;
+  try {
+    win = window.documentPictureInPicture
+      ? await window.documentPictureInPicture.requestWindow({ width: 980, height: 680 })
+      : window.open("", "describemeVideo", "popup,width=1000,height=700");
+  } catch (_err) {
+    win = null;
+  }
+  if (!win) {
+    setVideoError("The browser did not open a new window. Allow pop-ups for this site, then choose Pop out again.");
+    return;
+  }
+  const doc = win.document;
+  doc.title = "DescribeMe: capture from video";
+  doc.documentElement.lang = "en";
+  const sheet = doc.createElement("link");
+  sheet.rel = "stylesheet";
+  sheet.href = new URL("style.css", document.baseURI).href;
+  doc.head.append(sheet);
+  doc.body.className = "video-pop-body";
+  // The dialog's id, so the stylesheet's rules for the dialog's contents
+  // apply in this window as they do in the page.
+  const host = doc.createElement("div");
+  host.id = "videoDialog";
+  host.className = "video-pop-host";
+  doc.body.replaceChildren(host);
+
+  videoPop = win;
+  keepingPlayback(() => {
+    host.append(videoSheet);
+    if (els.videoDialog.open) {
+      videoPopping = true;
+      els.videoDialog.close();
+      videoPopping = false;
+    }
+  });
+  els.videoPopBtn.textContent = "Put back";
+  els.videoClose.setAttribute("aria-label", "Close this window and put the video back");
+  updateVideoButton();
+  setVideoStatus("Popped out. Captures land in the DescribeMe window; close this one to put the video back.");
+  // Closed by its own close box, or by the page going away.
+  win.addEventListener("pagehide", () => popInVideo());
+  els.videoPopBtn.focus();
+}
+
+/** Brings the player back into the page's dialog. reopen: show the dialog
+    too (the header's button); otherwise the video waits there, loaded. */
+function popInVideo({ reopen = false } = {}) {
+  const win = videoPop;
+  if (!win) return;
+  videoPop = null;
+  keepingPlayback(() => els.videoDialog.append(videoSheet));
+  if (!reopen) els.videoEl.pause();
+  els.videoPopBtn.textContent = "Pop out";
+  els.videoClose.setAttribute("aria-label", "Close video capture");
+  updateVideoButton();
+  if (!win.closed) win.close();
+  if (reopen) openVideoDialog();
+}
+// The page going away takes its pop-out with it.
+window.addEventListener("pagehide", () => { if (videoPop && !videoPop.closed) videoPop.close(); });
 
 // Closing is stepping away, not finishing: the video stays loaded, paused
 // where it was, with its transcript and crop, so going to look at a slide
@@ -5520,6 +5627,8 @@ function updateVideoButton() {
 // every look at a slide meant choosing the video and its transcript again.
 // Fires for the close button and for Escape alike.
 els.videoDialog.addEventListener("close", () => {
+  // Closing to pop out: the video carries on, in its window.
+  if (videoPopping) return;
   els.videoEl.pause();
   updateVideoButton();
   // close() hands focus back to whichever control opened the dialog — unless
@@ -5547,7 +5656,7 @@ els.videoDialog.addEventListener("close", () => {
 // the next successful capture.
 els.settingsDialog.addEventListener("close", () => {
   if (
-    els.videoDialog.open &&
+    (els.videoDialog.open || videoPop) &&
     els.apiKey.value.trim() &&
     els.videoError.textContent === NO_KEY_ERROR
   ) {
@@ -5811,8 +5920,17 @@ els.videoDialog.addEventListener("cancel", (e) => {
 // are handled here so they scrub instead of stepping the range widget by its
 // tiny 0.01 step. The global review shortcuts already stand down for any open
 // dialog, so this only has to cover the dialog's own controls.
-els.videoDialog.addEventListener("keydown", (e) => {
+// On the dialog's body, not the dialog: popped out, the body is in another
+// window and the dialog is empty.
+videoSheet.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  // Popped out there is no dialog to cancel: Escape backs out of crop here.
+  if (e.key === "Escape" && videoPop && cropModeOn()) {
+    e.preventDefault();
+    setCropMode(false);
+    setVideoStatus("Crop cleared — captures take the full frame again.");
+    return;
+  }
   if (typingInFormField(e.target) && e.target !== els.videoScrub) return;
   if (els.videoStage.hidden) return;
 

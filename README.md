@@ -94,7 +94,13 @@ selected slide's image plus its description on the right.
    video stays loaded, paused where it was, with its transcript and crop,
    and the header's button reads **Back to video**, so you can look at a
    slide and return without choosing anything again. **Remove video** lets
-   it go, as does choosing another or closing the page. Frames are grabbed at the same 1568px ceiling the API
+   it go, as does choosing another or closing the page. **Pop out** moves
+   the player into a window of its own, to see the video beside your
+   slides or on a second screen: captures made there land in the page as
+   usual. In Chrome and Edge that window stays on top (Document
+   Picture-in-Picture); elsewhere it is an ordinary pop-up. Close it, or
+   choose **Put back** or the header's **Bring video back**, and the video
+   is in the page again, still loaded. Frames are grabbed at the same 1568px ceiling the API
    uses, which also keeps a batch of captures from bloating autosave.
 2. Click **Describe all**. A progress card tracks the batch; you can **Stop**
    mid-run. Each rail row shows that slide's status, and clicking one selects

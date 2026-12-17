@@ -1678,6 +1678,19 @@ dialog#videoDialog:has(#videoStage:not([hidden])) { width: 96vw; max-width: 96vw
    lede has been read by now; the status line under the controls says what
    to do next. */
 #videoDialog:has(#videoStage:not([hidden])) .sheet-lede { display: none; }
+/* Popped out: the dialog's body is the whole of its own window. */
+.video-pop-body { margin: 0; height: 100vh; background: var(--panel); overflow: hidden; }
+.video-pop-host { height: 100vh; }
+#videoDialog.video-pop-host .sheet-body {
+  height: 100vh;
+  max-height: 100vh;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 12px 14px;
+}
+
 /* The title gives its row to the video: still the dialog's name for a
    screen reader, no longer a line on screen. Close sits at the end of the
    file's row, which makes room for it. */
