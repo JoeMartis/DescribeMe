@@ -10,6 +10,8 @@
 // repo, so it runs only when VERAPDF_LIB points at a folder of its jars (see
 // test/README.md); without it, the structural checks below still run.
 import fs from "node:fs";
+import zlib from "node:zlib";
+import crypto from "node:crypto";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
@@ -224,6 +226,24 @@ const altDoc = await page.evaluate(async () => {
 check("A3  the page says where the descriptions are", altDoc.lead, JSON.stringify(altDoc));
 check("A3  the HTML download and the other PDF are as they were", altDoc.held === 2 && altDoc.plainUntouched, JSON.stringify(altDoc));
 check("A3  claims PDF/UA-1 like the other", /<pdfuaid:part>1<\/pdfuaid:part>/.test(altRaw));
+
+// ---------- T: the typesetter is kept gzipped, under what a host will take
+{
+  const gz = fs.readFileSync(new URL("../vendor/typst/typst_ts_web_compiler_bg.wasm.gz", import.meta.url));
+  const raw = zlib.gunzipSync(gz);
+  check("T1  the typesetter's file is under 25 MiB", gz.length < 25 * 1024 * 1024, `${(gz.length / 1048576).toFixed(1)} MiB`);
+  check("T1  and unpacks to the published file, byte for byte",
+    crypto.createHash("sha256").update(raw).digest("hex") === "1fc968438a672366dfec39c96c842c26ed29caff4eb1bcaab19a6c60867de5fd");
+  // A host that unpacks a .gz on the way hands over the WebAssembly itself.
+  await page.route("**/typst_ts_web_compiler_bg.wasm.gz", (route) => route.fulfill({ status: 200, contentType: "application/gzip", body: raw }));
+  const unpacked = await page.evaluate(async () => (await (await import("/learner-pdf.mjs")).typesetterModule()) instanceof WebAssembly.Module);
+  await page.unroute("**/typst_ts_web_compiler_bg.wasm.gz");
+  check("T2  a host that has already unpacked it is taken as it comes", unpacked === true);
+  await page.route("**/typst_ts_web_compiler_bg.wasm.gz", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<html>not it</html>" }));
+  const wrong = await page.evaluate(async () => { try { await (await import("/learner-pdf.mjs")).typesetterModule(); return "compiled"; } catch (e) { return e.message; } });
+  await page.unroute("**/typst_ts_web_compiler_bg.wasm.gz");
+  check("T2  and a file that is neither is refused, in words", /not what was expected/.test(wrong), wrong);
+}
 
 // veraPDF, when it is available.
 if (process.env.VERAPDF_LIB && pdf.file) {

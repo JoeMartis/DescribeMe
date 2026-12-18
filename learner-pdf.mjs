@@ -34,12 +34,38 @@ const FONT_FILES = [
 
 // ---------- Loading the typesetter and the speech engine ----------
 
+/**
+ * The typesetter, compiled. It is kept gzipped in vendor/ (27 MB as it
+ * comes, 10 MB so): some hosts take no file over 25 MB, and this way it is
+ * one file of one size wherever the site is served. It is unpacked here, in
+ * the browser, to the very bytes the typst.ts project published.
+ *
+ * A host may also unpack a .gz itself on the way (Content-Encoding: gzip),
+ * in which case what arrives is the WebAssembly already: told apart by its
+ * first bytes, not by trusting the name.
+ */
+export async function typesetterModule() {
+  const res = await fetch(new URL("typst/typst_ts_web_compiler_bg.wasm.gz", VENDOR));
+  if (!res.ok) throw new Error(`Couldn't load the typesetter (${res.status}).`);
+  const buffer = await res.arrayBuffer();
+  const head = new Uint8Array(buffer, 0, 4);
+  const gzipped = head[0] === 0x1f && head[1] === 0x8b;
+  const isWasm = head[0] === 0x00 && head[1] === 0x61 && head[2] === 0x73 && head[3] === 0x6d;
+  if (!gzipped && !isWasm) throw new Error("The typesetter's file is not what was expected.");
+  if (gzipped && typeof DecompressionStream !== "function") {
+    throw new Error("This browser cannot unpack the typesetter. Download HTML works in every browser.");
+  }
+  const bytes = gzipped ? new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip")) : buffer;
+  // Compiled as it streams out of the unpacker, which needs the type said.
+  return WebAssembly.compileStreaming(new Response(bytes, { headers: { "content-type": "application/wasm" } }));
+}
+
 let compilerPromise = null;
 
 function loadCompiler() {
   if (!compilerPromise) {
     compilerPromise = (async () => {
-      await initTypst({ module_or_path: new URL("typst/typst_ts_web_compiler_bg.wasm", VENDOR) });
+      await initTypst({ module_or_path: await typesetterModule() });
       const builder = new TypstCompilerBuilder();
       // No file system, no package registry: every file the document uses is
       // handed over with map_shadow, so a stray #import cannot reach out.

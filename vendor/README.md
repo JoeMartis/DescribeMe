@@ -8,7 +8,7 @@ selects **Download PDF**.
 
 | Path | What it is | Version | Source | Licence |
 | --- | --- | --- | --- | --- |
-| `typst/typst_ts_web_compiler.mjs`, `typst/typst_ts_web_compiler_bg.wasm` | The Typst compiler, built for the browser by the typst.ts project. Includes Typst's tagged-PDF support (Typst 0.14). | `@myriaddreamin/typst-ts-web-compiler` 0.7.0 | npm | Apache-2.0 (`typst/LICENSE`) |
+| `typst/typst_ts_web_compiler.mjs`, `typst/typst_ts_web_compiler_bg.wasm.gz` | The Typst compiler, built for the browser by the typst.ts project. Includes Typst's tagged-PDF support (Typst 0.14). | `@myriaddreamin/typst-ts-web-compiler` 0.7.0 | npm | Apache-2.0 (`typst/LICENSE`) |
 | `fonts/LibertinusSerif-*.otf` | Body text, regular, bold, italic and bold italic | from `typst-assets` 0.14.0 | crates.io | SIL OFL 1.1 (`fonts/NOTICE`) |
 | `fonts/NewCMMath-Regular.otf` | Math (New Computer Modern Math) | from `typst-assets` 0.14.0 | crates.io | GUST Font License (`fonts/NOTICE`) |
 | `fonts/DejaVuSansMono.ttf` | Code, for the rare description that has some | from `typst-assets` 0.14.0 | crates.io | Bitstream Vera / DejaVu (`fonts/NOTICE`) |
@@ -27,7 +27,7 @@ Any string not on the list throws an error that names it.
 To check the list against a new build:
 
 ```sh
-strings -n 8 vendor/typst/typst_ts_web_compiler_bg.wasm | grep -E "^(return |throw new Error\()"
+gzip -dc vendor/typst/typst_ts_web_compiler_bg.wasm.gz | strings -n 8 | grep -E "^(return |throw new Error\()"
 ```
 
 ## Upgrading
@@ -41,3 +41,16 @@ strings -n 8 vendor/typst/typst_ts_web_compiler_bg.wasm | grep -E "^(return |thr
 `learner-pdf.mjs` adds PDF/UA-1's identification to Typst's output by reading
 the file's layout (see `claimPdfUa`). This version of the web compiler has no
 switch for the PDF standard; if a later one does, use it and drop that step.
+
+## The typesetter is kept gzipped
+
+`typst/typst_ts_web_compiler_bg.wasm.gz` is the package's
+`typst_ts_web_compiler_bg.wasm`, unchanged, gzipped: 27 MB as published,
+10 MB so. Some hosts (Cloudflare Pages among them) take no single file over
+25 MB. `learner-pdf.mjs` unpacks it in the browser with
+`DecompressionStream` before compiling it, so what runs is the published
+file byte for byte.
+
+- SHA-256 of the unpacked file: `1fc968438a672366dfec39c96c842c26ed29caff4eb1bcaab19a6c60867de5fd`
+- To check: `gzip -dc vendor/typst/typst_ts_web_compiler_bg.wasm.gz | sha256sum`
+- To make it again from a new version: `gzip -9 -n typst_ts_web_compiler_bg.wasm`
